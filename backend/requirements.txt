@@ -1,0 +1,4 @@
+anthropic
+python-pptx
+Pillow
+pyyaml

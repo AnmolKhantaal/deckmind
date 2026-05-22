@@ -1,0 +1,20 @@
+# Secrets
+backend/.env
+*.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Output files
+*.pptx
+*.docx
+
+# Test artifacts
+screenshots/
+verify_ui.py
+test_final.py
+test_ui.py

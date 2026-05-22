@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DeckMind — AI Presentation Engine</title>
+<style>
+/* ── Design tokens ───────────────────────────────────────────────────── */
+:root {
+  --bg:       #0A0F1E;
+  --card:     #0D1B2A;
+  --elevated: #1E293B;
+  --border:   #1E3A5F;
+  --accent:   #00A8E8;
+  --glow:     rgba(0,168,232,.18);
+  --success:  #10B981;
+  --warn:     #F59E0B;
+  --danger:   #EF4444;
+  --tp:       #F8FAFC;
+  --ts:       #94A3B8;
+  --tm:       #475569;
+  --radius:   12px;
+  --font:     -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  /* ui-ux-pro-max: Expo.out easing from cinematic dark style */
+  --ease:     cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-std: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur:      0.22s;
+  --dur-long: 0.42s;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--tp);min-height:100vh}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+
+/* ── Header ──────────────────────────────────────────────────────────── */
+header{position:sticky;top:0;z-index:50;background:rgba(10,15,30,.9);
+  backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
+.header-inner{max-width:1100px;margin:0 auto;padding:14px 24px;
+  display:flex;align-items:center;gap:12px}
+.logo{font-size:20px;font-weight:800;color:var(--tp)}
+.logo span{color:var(--accent)}
+.tagline{font-size:12px;color:var(--ts);margin-left:4px}
+.header-right{margin-left:auto;display:flex;align-items:center;gap:14px;
+  font-size:13px}
+.v-badge{background:var(--elevated);color:var(--ts);padding:2px 9px;
+  border-radius:20px;font-size:11px;border:1px solid var(--border)}
+
+/* ── Hero ────────────────────────────────────────────────────────────── */
+.hero{position:relative;overflow:hidden;padding:72px 24px 56px;text-align:center}
+.hero-grid{position:absolute;inset:0;
+  background-image:
+    linear-gradient(rgba(0,168,232,.04) 1px, transparent 1px),
+    linear-gradient(90deg,rgba(0,168,232,.04) 1px, transparent 1px);
+  background-size:50px 50px;animation:gridfade 2s ease forwards;opacity:0}
+@keyframes gridfade{to{opacity:1}}
+.hero-content{position:relative;max-width:720px;margin:0 auto}
+.hero h1{font-size:clamp(28px,5vw,52px);font-weight:800;line-height:1.15;margin-bottom:24px}
+@keyframes hue-cycle{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.grad{background:linear-gradient(90deg,#00A8E8,#38BDF8,#818CF8,#00A8E8);
+  background-size:300% auto;-webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;animation:hue-cycle 5s ease infinite}
+.feature-pills{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:24px}
+/* ui-ux-pro-max: subtle hover lift on feature pills */
+.fpill{background:rgba(0,168,232,.08);border:1px solid rgba(0,168,232,.25);
+  border-radius:20px;padding:6px 16px;font-size:13px;color:var(--accent);
+  transition:all var(--dur) var(--ease)}
+.fpill:hover{background:rgba(0,168,232,.15);border-color:rgba(0,168,232,.5);
+  transform:translateY(-1px)}
+
+/* ── Main layout ─────────────────────────────────────────────────────── */
+main{max-width:780px;margin:0 auto;padding:0 20px 80px}
+
+/* ── Glass card ──────────────────────────────────────────────────────── */
+.glass{background:rgba(13,27,42,.85);backdrop-filter:blur(20px);
+  border:1px solid var(--border);border-radius:16px;padding:32px}
+.glass+.glass{margin-top:20px}
+
+/* ── Tabs ────────────────────────────────────────────────────────────── */
+.tab-nav{position:relative;display:flex;gap:0;border-bottom:1px solid var(--border);
+  margin-bottom:28px}
+.tab-btn{background:none;border:none;color:var(--ts);font-size:14px;font-weight:500;
+  padding:10px 18px;cursor:pointer;transition:color var(--dur) var(--ease);
+  white-space:nowrap;min-height:44px} /* ui-ux-pro-max: 44px touch target */
+.tab-btn:hover{color:var(--tp)}
+.tab-btn.active{color:var(--accent)}
+.tab-btn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:4px}
+.tab-line{position:absolute;bottom:-1px;height:2px;background:var(--accent);
+  border-radius:2px 2px 0 0;transition:left var(--dur-long) var(--ease),width var(--dur-long) var(--ease)}
+.pane{display:none}.pane.active{display:block;animation:fadein var(--dur) var(--ease)}
+@keyframes fadein{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* ── Labels ──────────────────────────────────────────────────────────── */
+.lbl{display:block;font-size:11px;font-weight:600;color:var(--ts);
+  text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px}
+.row-lbl{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.char-count{font-size:11px;color:var(--tm)}
+
+/* ── Textarea / Select / Input ───────────────────────────────────────── */
+textarea,select,input[type=text],input[type=number],input[type=color]{
+  width:100%;background:var(--bg);border:1px solid var(--border);
+  border-radius:9px;color:var(--tp);font-size:14px;padding:11px 14px;
+  font-family:var(--font);outline:none;
+  transition:border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
+textarea{resize:none;min-height:80px;overflow:hidden;line-height:1.6}
+/* ui-ux-pro-max: visible focus ring for WCAG 2.1 AA */
+textarea:focus,select:focus,input:focus{
+  border-color:var(--accent);
+  box-shadow:0 0 0 3px rgba(0,168,232,.15)}
+textarea::placeholder{color:var(--tm);font-style:italic}
+select option{background:var(--card)}
+
+/* ── Pill toggles ────────────────────────────────────────────────────── */
+.pills{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px;margin-bottom:18px}
+.pill{background:none;border:1px solid var(--border);border-radius:20px;
+  color:var(--ts);font-size:12px;padding:5px 14px;cursor:pointer;
+  transition:all var(--dur) var(--ease);min-height:32px}
+.pill:hover{border-color:var(--accent);color:var(--accent);
+  background:rgba(0,168,232,.06);transform:translateY(-1px)}
+.pill:active{transform:scale(0.97)} /* ui-ux-pro-max: press feedback */
+.pill:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pill.on{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* ── Examples ────────────────────────────────────────────────────────── */
+.ex-toggle{background:none;border:none;color:var(--ts);font-size:12px;
+  cursor:pointer;padding:4px 0;margin-bottom:10px;display:flex;align-items:center;gap:5px}
+.ex-toggle:hover{color:var(--tp)}
+.ex-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:18px}
+.ex-card{background:var(--elevated);border:1px solid var(--border);border-radius:10px;
+  padding:12px;cursor:pointer;transition:.15s}
+.ex-card:hover{border-color:var(--accent);transform:translateY(-1px)}
+.ex-icon{font-size:20px;margin-bottom:6px}
+.ex-title{font-size:13px;font-weight:600;color:var(--tp);margin-bottom:3px}
+.ex-preview{font-size:11px;color:var(--ts);line-height:1.4}
+
+/* ── Dropzone ────────────────────────────────────────────────────────── */
+.dropzone{border:2px dashed var(--border);border-radius:10px;padding:36px 20px;
+  text-align:center;cursor:pointer;transition:.15s;background:var(--bg)}
+.dropzone:hover,.dropzone.drag-over{border-color:var(--accent);background:var(--glow)}
+.dropzone.has-file{border-color:var(--success);border-style:solid}
+.dropzone .dz-icon{font-size:36px;margin-bottom:10px}
+.dropzone p{font-size:13px;color:var(--ts);line-height:1.7}
+.dz-filename{font-size:13px;font-weight:600;color:var(--success);margin-top:8px}
+.dz-link{color:var(--accent);text-decoration:underline}
+
+/* ── Buttons ─────────────────────────────────────────────────────────── */
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;
+  width:100%;padding:13px;border:none;border-radius:10px;
+  font-size:15px;font-weight:700;cursor:pointer;
+  transition:all var(--dur) var(--ease);margin-top:16px;min-height:44px}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+/* ui-ux-pro-max: ambient glow + press-scale pattern from cinematic dark style */
+.btn-primary{background:linear-gradient(135deg,#00A8E8,#0066CC);color:#fff;
+  box-shadow:0 0 28px var(--glow),0 4px 16px rgba(0,0,0,.4)}
+.btn-primary:hover:not(:disabled){
+  box-shadow:0 0 52px rgba(0,168,232,.5),0 4px 20px rgba(0,0,0,.5);
+  transform:translateY(-2px)}
+.btn-primary:active:not(:disabled){transform:scale(0.97);box-shadow:0 0 20px var(--glow)}
+.btn-primary.loading{animation:pulse 1.4s var(--ease-std) infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.78}}
+.btn-outline{background:none;border:1px solid var(--accent);color:var(--accent);margin-top:10px}
+.btn-outline:hover:not(:disabled){background:rgba(0,168,232,.08);transform:translateY(-1px)}
+.btn-outline:active:not(:disabled){transform:scale(0.97)}
+.btn-sm{width:auto;padding:8px 16px;font-size:13px;margin-top:0;border-radius:8px;min-height:36px}
+.btn-success{background:var(--success);color:#fff}
+.btn-success:hover:not(:disabled){background:#0ea271;transform:translateY(-1px)}
+
+/* ── Spinner ─────────────────────────────────────────────────────────── */
+.spin{width:16px;height:16px;border:2px solid rgba(255,255,255,.3);
+  border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Status ──────────────────────────────────────────────────────────── */
+.status{margin-top:12px;font-size:13px;text-align:center;min-height:18px;color:var(--ts)}
+.status.err{color:var(--danger)}.status.ok{color:var(--success)}
+
+/* ── Tools grid ──────────────────────────────────────────────────────── */
+.tools-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tool-card{background:var(--elevated);border:1px solid var(--border);border-radius:10px;
+  padding:16px;cursor:pointer;
+  transition:all var(--dur) var(--ease)}
+.tool-card:hover{border-color:var(--accent);transform:translateY(-2px);
+  box-shadow:0 8px 24px rgba(0,0,0,.3),0 0 0 1px rgba(0,168,232,.12)}
+.tool-card:active{transform:scale(0.98)}
+.tool-card.open{border-color:var(--accent);background:rgba(0,168,232,.05)}
+.tool-icon{font-size:22px;margin-bottom:6px}
+.tool-name{font-size:14px;font-weight:600;color:var(--tp);margin-bottom:3px}
+.tool-desc{font-size:11px;color:var(--ts);line-height:1.5}
+/* ui-ux-pro-max: smooth expand with max-height animation */
+.tool-expand{overflow:hidden;max-height:0;
+  transition:max-height var(--dur-long) var(--ease),
+             padding var(--dur) var(--ease),
+             opacity var(--dur) var(--ease);
+  opacity:0;padding:0 0 0}
+.tool-expand.open{max-height:400px;opacity:1;
+  margin-top:8px;padding-top:12px;border-top:1px solid var(--border)}
+
+/* ── Templates ───────────────────────────────────────────────────────── */
+.tpl-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.tpl-card{background:var(--elevated);border:1px solid var(--border);border-radius:10px;
+  overflow:hidden;cursor:pointer;transition:.15s}
+.tpl-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.tpl-thumb{height:60px}
+.tpl-info{padding:10px 12px}
+.tpl-name{font-size:13px;font-weight:600;color:var(--tp)}
+.tpl-count{font-size:11px;color:var(--ts);margin-top:2px}
+
+/* ── Loading overlay ─────────────────────────────────────────────────── */
+#loading{position:fixed;inset:0;background:rgba(8,12,28,.96);z-index:200;
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;
+  transition:opacity var(--dur) var(--ease-std);
+  backdrop-filter:blur(8px)}
+#loading.active{opacity:1;pointer-events:all}
+/* ui-ux-pro-max: spring entrance for the loading card */
+.loading-wrap{transition:transform var(--dur-long) var(--ease)}
+.loading-wrap{text-align:center;width:340px}
+.loading-logo{font-size:28px;font-weight:800;color:var(--tp);margin-bottom:32px}
+.loading-logo span{color:var(--accent)}
+.steps{text-align:left;margin-bottom:28px}
+.step{display:flex;align-items:center;gap:14px;padding:9px 0;color:var(--tm);
+  font-size:14px;transition:.3s}
+.step.active{color:var(--tp)}
+.step.done{color:var(--success)}
+.step-dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--border);
+  display:flex;align-items:center;justify-content:center;font-size:11px;
+  flex-shrink:0;transition:.3s}
+.step.active .step-dot{border-color:var(--accent);background:rgba(0,168,232,.15)}
+.step.done .step-dot{border-color:var(--success);background:var(--success);color:#fff}
+.loading-time{font-size:12px;color:var(--tm);margin-bottom:20px}
+.cancel-btn{background:none;border:1px solid var(--border);color:var(--ts);
+  padding:8px 20px;border-radius:8px;font-size:13px;cursor:pointer}
+.cancel-btn:hover{border-color:var(--accent)}
+
+/* ── Results panel ───────────────────────────────────────────────────── */
+.results{display:none}
+/* ui-ux-pro-max: slide-up entrance for results, matching expo.out easing */
+.results.visible{display:block;animation:slideUp var(--dur-long) var(--ease) both}
+@keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+.stats-bar{font-size:12px;color:var(--ts);padding-bottom:16px;
+  border-bottom:1px solid var(--border);margin-bottom:18px}
+.dl-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.dl-btn{flex:1;min-width:120px;padding:10px 14px;border-radius:9px;font-size:13px;
+  font-weight:600;cursor:pointer;border:none;
+  transition:all var(--dur) var(--ease);text-align:center;min-height:40px}
+.dl-primary{background:var(--accent);color:#fff;box-shadow:0 0 16px var(--glow)}
+.dl-primary:hover{background:#0090C8;transform:translateY(-1px);box-shadow:0 0 28px var(--glow)}
+.dl-primary:active{transform:scale(0.97)}
+.dl-outline{background:none;border:1px solid var(--border);color:var(--ts)}
+.dl-outline:hover{border-color:var(--accent);color:var(--accent);
+  background:rgba(0,168,232,.06);transform:translateY(-1px)}
+.dl-outline:active{transform:scale(0.97)}
+.slide-preview{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:18px;
+  scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.prev-card{flex-shrink:0;background:var(--elevated);border:1px solid var(--border);
+  border-radius:8px;padding:8px 12px;min-width:130px;max-width:170px}
+.type-badge{font-size:9px;font-weight:700;padding:2px 7px;border-radius:4px;
+  letter-spacing:.05em;text-transform:uppercase;display:inline-block;margin-bottom:5px}
+.prev-title{font-size:11px;color:var(--ts);line-height:1.3}
+.remix-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:4px}
+.remix-lbl{font-size:12px;color:var(--tm)}
+.remix-btn{background:var(--elevated);border:1px solid var(--border);color:var(--ts);
+  padding:5px 12px;border-radius:20px;font-size:12px;cursor:pointer;transition:.15s}
+.remix-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ── Judge section ───────────────────────────────────────────────────── */
+.judge-toggle{background:none;border:1px solid var(--border);color:var(--ts);
+  width:100%;padding:10px;border-radius:9px;font-size:13px;cursor:pointer;
+  margin-top:14px;transition:all var(--dur) var(--ease);text-align:center;min-height:40px}
+.judge-toggle:hover{border-color:var(--accent);color:var(--accent);
+  background:rgba(0,168,232,.04);transform:translateY(-1px)}
+.judge-toggle:active{transform:scale(0.98)}
+/* ui-ux-pro-max: spring expansion instead of abrupt show/hide */
+.judge-body{overflow:hidden;max-height:0;
+  transition:max-height var(--dur-long) var(--ease),opacity var(--dur) var(--ease);
+  opacity:0;margin-top:0}
+.judge-body.visible{max-height:1200px;opacity:1;margin-top:16px}
+.score-row{display:flex;align-items:center;gap:20px;background:var(--card);
+  border-radius:12px;padding:16px;margin-bottom:16px}
+.dim-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.dim-lbl{font-size:11px;color:var(--ts);width:130px;flex-shrink:0}
+.dim-bar{flex:1;height:5px;background:var(--elevated);border-radius:3px;overflow:hidden}
+.dim-fill{height:100%;border-radius:3px;background:var(--accent);transition:width .8s ease}
+.dim-score{font-size:11px;color:var(--tp);width:28px;text-align:right}
+.sec-head{font-size:10px;font-weight:700;color:var(--ts);text-transform:uppercase;
+  letter-spacing:.07em;margin:14px 0 8px}
+.jlist{list-style:none}
+.jlist li{font-size:12px;line-height:1.5;padding:7px 10px;border-radius:8px;
+  margin-bottom:5px;display:flex;gap:8px}
+.jlist li .ico{flex-shrink:0}
+.jlist li .body{color:var(--tp)}
+.jlist li .sub{color:var(--ts);font-size:11px;margin-top:2px}
+li.strength-li{background:rgba(16,185,129,.1)}
+li.improv-li{background:rgba(245,158,11,.08)}
+li.fix-li{background:var(--card);font-size:11px;flex-direction:column;gap:2px}
+.fix-from{color:var(--danger);text-decoration:line-through}
+.fix-to{color:var(--success)}
+.fix-slide{color:var(--tm);font-size:10px}
+.verdict-badge{display:inline-block;padding:5px 16px;border-radius:20px;
+  font-size:12px;font-weight:700;letter-spacing:.05em;margin-top:10px}
+.score-meta .lbl2{font-size:10px;color:var(--ts);text-transform:uppercase;letter-spacing:.06em}
+
+/* ── Analysis panel ──────────────────────────────────────────────────── */
+.analysis-panel{background:var(--card);border:1px solid var(--border);
+  border-radius:10px;padding:14px 16px;margin-top:14px;display:none}
+.analysis-panel.visible{display:block}
+.abadges{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.abadge{font-size:10px;font-weight:700;padding:3px 10px;border-radius:20px;text-transform:uppercase}
+.ab-blue{background:rgba(0,168,232,.15);color:#60c5f0;border:1px solid rgba(0,168,232,.3)}
+.ab-green{background:rgba(16,185,129,.15);color:#4ade80;border:1px solid rgba(16,185,129,.3)}
+.ab-purple{background:rgba(129,140,248,.15);color:#c084fc;border:1px solid rgba(129,140,248,.3)}
+
+/* ── Footer ──────────────────────────────────────────────────────────── */
+footer{border-top:1px solid var(--border);padding:24px;text-align:center;
+  font-size:12px;color:var(--tm)}
+footer p+p{margin-top:6px}
+</style>
+</head>
+<body>
+
+<!-- ── Header ─────────────────────────────────────────────────────────────── -->
+<header>
+  <div class="header-inner">
+    <div class="logo"><span>⚡</span> DeckMind</div>
+    <div class="tagline">AI Presentation Engine</div>
+    <div class="header-right">
+      <a href="http://localhost:8001/docs" target="_blank">API ↗</a>
+      <span class="v-badge">v1.0</span>
+    </div>
+  </div>
+</header>
+
+<!-- ── Hero ───────────────────────────────────────────────────────────────── -->
+<section class="hero">
+  <div class="hero-grid"></div>
+  <div class="hero-content">
+    <h1>
+      Turn any idea into a<br>
+      <span class="grad">professional presentation</span><br>
+      in 30 seconds.
+    </h1>
+    <div class="feature-pills">
+      <span class="fpill">⚡ 30 seconds</span>
+      <span class="fpill">📄 Native PPTX</span>
+      <span class="fpill">🤖 AI-powered</span>
+      <span class="fpill">💰 ~$0.01/deck</span>
+    </div>
+  </div>
+</section>
+
+<!-- ── Main ───────────────────────────────────────────────────────────────── -->
+<main>
+<div class="glass" id="gen-card">
+
+  <!-- Tabs -->
+  <div class="tab-nav" id="tab-nav">
+    <button class="tab-btn active" onclick="switchTab('prompt')">✍️ Prompt</button>
+    <button class="tab-btn" onclick="switchTab('upload')">📄 Upload</button>
+    <button class="tab-btn" onclick="switchTab('tools')">🔧 Tools</button>
+    <button class="tab-btn" onclick="switchTab('quick')">⚡ Quick</button>
+    <div class="tab-line" id="tab-line"></div>
+  </div>
+
+  <!-- TAB 1: Prompt -->
+  <div class="pane active" id="pane-prompt">
+    <div class="row-lbl">
+      <label class="lbl" style="margin-bottom:0">Your prompt</label>
+      <span class="char-count" id="char-count">0 / 500</span>
+    </div>
+    <textarea id="prompt-input" maxlength="500"
+      placeholder="e.g. 10-slide investor pitch for B2B SaaS startup, $2M ARR, 40% growth, raising $8M Series A..."
+      oninput="onPromptInput(this)"></textarea>
+
+    <button class="ex-toggle" onclick="toggleEx()" id="ex-toggle">Examples ▾</button>
+    <div id="ex-grid" class="ex-grid" style="display:none"></div>
+
+    <label class="lbl" style="margin-top:4px">Audience</label>
+    <div class="pills" id="audience-pills">
+      <button class="pill on" data-v="all"       onclick="toggleAud(this)">All</button>
+      <button class="pill"    data-v="executive" onclick="toggleAud(this)">Executive</button>
+      <button class="pill"    data-v="investor"  onclick="toggleAud(this)">Investor</button>
+      <button class="pill"    data-v="technical" onclick="toggleAud(this)">Technical</button>
+      <button class="pill"    data-v="client"    onclick="toggleAud(this)">Client</button>
+      <button class="pill"    data-v="board"     onclick="toggleAud(this)">Board</button>
+    </div>
+
+    <label class="lbl">Slide count</label>
+    <div class="pills" id="count-pills">
+      <button class="pill"    data-n="5"  onclick="selCount(this)">5</button>
+      <button class="pill on" data-n="8"  onclick="selCount(this)">8</button>
+      <button class="pill"    data-n="10" onclick="selCount(this)">10</button>
+      <button class="pill"    data-n="15" onclick="selCount(this)">15</button>
+    </div>
+
+    <label class="lbl">Tone</label>
+    <div class="pills" id="tone-pills">
+      <button class="pill on" data-v="professional"   onclick="selTone(this)">Professional</button>
+      <button class="pill"    data-v="conversational" onclick="selTone(this)">Conversational</button>
+      <button class="pill"    data-v="sales"          onclick="selTone(this)">Sales</button>
+      <button class="pill"    data-v="technical"      onclick="selTone(this)">Technical</button>
+    </div>
+
+    <!-- ui-ux-pro-max: ambient glow blob behind primary action -->
+    <div style="position:relative">
+      <div style="position:absolute;inset:-20px;background:radial-gradient(ellipse at 50% 100%,rgba(0,168,232,.18) 0%,transparent 70%);pointer-events:none;border-radius:50%"></div>
+      <button class="btn btn-primary" id="gen-btn" onclick="doGenerate()" style="position:relative">
+        <div class="spin" id="gen-spin"></div>
+        <span id="gen-lbl">⚡ Generate Presentation</span>
+      </button>
+    </div>
+    <div class="status" id="prompt-status"></div>
+  </div>
+
+  <!-- TAB 2: Upload -->
+  <div class="pane" id="pane-upload">
+    <label class="lbl">Upload Document</label>
+    <div class="dropzone" id="dropzone" onclick="document.getElementById('file-in').click()">
+      <div class="dz-icon">📄</div>
+      <p>Drop your document here</p>
+      <p>Supports <strong>.docx .pdf .txt</strong> &nbsp;·&nbsp; <span class="dz-link">browse</span></p>
+      <div class="dz-filename" id="dz-filename"></div>
+    </div>
+    <input type="file" id="file-in" accept=".docx,.pdf,.txt" style="display:none" onchange="onFile(event)">
+
+    <label class="lbl" style="margin-top:14px">Target Audience</label>
+    <select id="up-audience">
+      <option>Auto-detect</option><option>Executive</option>
+      <option>Investor</option><option>Technical</option>
+      <option>Client</option><option>Internal</option>
+    </select>
+
+    <label class="lbl" style="margin-top:12px">Purpose (optional)</label>
+    <input type="text" id="up-purpose" placeholder="e.g. investor pitch, internal report...">
+
+    <button class="btn btn-primary" id="up-btn" onclick="doUpload()">
+      <div class="spin" id="up-spin"></div>
+      <span id="up-lbl">🔍 Analyze &amp; Generate</span>
+    </button>
+    <div class="status" id="up-status"></div>
+    <div class="analysis-panel" id="analysis-panel">
+      <div style="font-size:13px;color:var(--ts)" id="analysis-summary"></div>
+      <div class="abadges" id="analysis-badges"></div>
+    </div>
+  </div>
+
+  <!-- TAB 3: Tools -->
+  <div class="pane" id="pane-tools">
+    <p style="font-size:13px;color:var(--ts);margin-bottom:16px">
+      Generate a deck first, then use these tools to refine it.</p>
+    <div class="tools-grid" id="tools-grid"></div>
+    <div class="status" id="tools-status"></div>
+  </div>
+
+  <!-- TAB 4: Quick -->
+  <div class="pane" id="pane-quick">
+    <p style="font-size:13px;color:var(--ts);margin-bottom:16px">
+      Start from a proven template.</p>
+    <div class="tpl-grid" id="tpl-grid"></div>
+  </div>
+
+</div><!-- /glass gen-card -->
+
+<!-- Results panel -->
+<div class="glass results" id="results">
+  <div class="stats-bar" id="stats-bar">Generating...</div>
+  <div class="dl-row" id="dl-row">
+    <button class="dl-btn dl-primary" onclick="dl('pptx')">↓ Download PPTX</button>
+    <button class="dl-btn dl-outline" onclick="dl('script')">↓ Script .docx</button>
+    <button class="dl-btn dl-outline" onclick="doOnePager()">📋 One-Pager</button>
+    <button class="dl-btn dl-outline" onclick="doRegenerate()">🔄 Regenerate</button>
+  </div>
+
+  <div class="slide-preview" id="slide-preview"></div>
+
+  <div class="remix-row">
+    <span class="remix-lbl">Remix for:</span>
+    <button class="remix-btn" onclick="doRemix('executive')">👔 Executive</button>
+    <button class="remix-btn" onclick="doRemix('investor')">💰 Investor</button>
+    <button class="remix-btn" onclick="doRemix('technical')">⚙️ Technical</button>
+    <button class="remix-btn" onclick="doRemix('client')">🤝 Client</button>
+  </div>
+
+  <button class="judge-toggle" onclick="toggleJudge()" id="judge-toggle">
+    🏆 Judge this deck ▾
+  </button>
+  <div class="judge-body" id="judge-body">
+    <div style="font-size:13px;color:var(--ts);margin-bottom:12px" id="judge-status">
+      Click below to evaluate with AI.</div>
+    <button class="btn btn-outline btn-sm" onclick="doJudge()" id="judge-run-btn"
+      style="width:auto;margin:0 0 16px">▶ Run Evaluation</button>
+    <div id="judge-result" style="display:none">
+      <div class="score-row">
+        <svg width="90" height="90" viewBox="0 0 90 90">
+          <circle cx="45" cy="45" r="38" fill="none" stroke="var(--elevated)" stroke-width="8"/>
+          <circle id="score-arc" cx="45" cy="45" r="38" fill="none"
+            stroke="var(--accent)" stroke-width="8" stroke-linecap="round"
+            stroke-dasharray="238.8" stroke-dashoffset="238.8"
+            transform="rotate(-90 45 45)" style="transition:stroke-dashoffset .9s,stroke .4s"/>
+          <text id="score-num" x="45" y="52" text-anchor="middle"
+            font-size="20" font-weight="800" fill="white">—</text>
+        </svg>
+        <div class="score-meta">
+          <div class="lbl2">Overall Score</div>
+          <div id="verdict-badge" class="verdict-badge" style="background:var(--elevated);color:var(--ts)">—</div>
+        </div>
+      </div>
+      <div class="sec-head">Dimensions</div>
+      <div id="dims"></div>
+      <div class="sec-head">Strengths</div>
+      <ul class="jlist" id="strengths"></ul>
+      <div class="sec-head">Improvements</div>
+      <ul class="jlist" id="improvements"></ul>
+      <div class="sec-head">Quick Fixes</div>
+      <ul class="jlist" id="quick-fixes"></ul>
+      <button class="btn btn-success btn-sm" id="apply-btn" onclick="doApplyFixes()"
+        style="display:none;margin-top:10px">✨ Apply All Fixes</button>
+      <div class="status" id="apply-status"></div>
+    </div>
+  </div>
+</div><!-- /results -->
+</main>
+
+<!-- ── Loading overlay ─────────────────────────────────────────────────────── -->
+<div id="loading">
+  <div class="loading-wrap">
+    <div class="loading-logo"><span>⚡</span> DeckMind</div>
+    <div class="steps" id="steps"></div>
+    <div class="loading-time">⏱ ~15 seconds</div>
+    <button class="cancel-btn" onclick="cancelLoad()">Cancel</button>
+  </div>
+</div>
+
+<!-- ── Footer ─────────────────────────────────────────────────────────────── -->
+<footer>
+  <p>Built with Claude Haiku · python-pptx · FastAPI</p>
+  <p>DeckMind v1.0 · <a href="http://localhost:8001/docs" target="_blank">API Docs ↗</a></p>
+</footer>
+
+<script>
+// ── API endpoint — change this to your deployed backend URL ──────────────
+// Local:    "http://localhost:8001"
+// Railway:  "https://deckmind-backend.up.railway.app"
+// Render:   "https://deckmind-api.onrender.com"
+const API = "http://localhost:8001";
+
+// ── State ──────────────────────────────────────────────────────────────────
+const S = {
+  slides:     null,
+  pptxBlob:   null,
+  lastPrompt: "",
+  lastAud:    "",
+  lastCount:  8,
+  lastTone:   "professional",
+  fixes:      [],
+  file:       null,
+  judgeOpen:  false,
+  exOpen:     false,
+};
+
+// ── Examples ───────────────────────────────────────────────────────────────
+const EXAMPLES = [
+  { icon:"🚀", title:"Investor Pitch",   preview:"B2B SaaS raising Series A",
+    prompt:"10-slide investor pitch for B2B SaaS startup with $2M ARR, 40% MoM growth, raising $8M Series A. Include metrics-grid, competitive-matrix, roadmap, and call-to-action." },
+  { icon:"📊", title:"Board Update",     preview:"Q3 KPIs and roadmap status",
+    prompt:"8-slide board of directors quarterly update with exec-summary, metrics-grid with 6 KPIs, data-insight for top highlight, roadmap status, and next quarter plan." },
+  { icon:"🏆", title:"Sales Proposal",   preview:"Enterprise deal close",
+    prompt:"8-slide sales proposal for enterprise software. Include problem-solution, three-pillars of value, case-study from similar client, ROI metrics, and call-to-action." },
+  { icon:"🎓", title:"Training Deck",    preview:"New employee onboarding",
+    prompt:"12-slide employee onboarding training deck with agenda, section-breaks, process-flow for key workflows, three-pillars of company values, and team introduction." },
+  { icon:"🌍", title:"Conference Talk",  preview:"AI in Healthcare",
+    prompt:"12-slide conference talk on AI applications in healthcare. Hero, agenda, data-insight on market size, three-pillars of innovation, timeline of adoption, case-study, and closing quote." },
+  { icon:"⚔️", title:"Competitive Analysis", preview:"Market landscape",
+    prompt:"10-slide competitive analysis with exec-summary, data-insight on market size, competitive-matrix comparing 4 competitors on 6 features, three-pillars of our advantage, and roadmap." },
+];
+
+// ── Templates ───────────────────────────────────────────────────────────────
+const TEMPLATES = [
+  { name:"Pitch Deck",      count:10, color:"#7C3AED",
+    prompt:"Create a powerful 10-slide investor pitch. Include hero, problem-solution, market opportunity (data-insight), metrics-grid with traction, competitive-matrix, team, roadmap, and call-to-action." },
+  { name:"Board Update",    count:8,  color:"#0891B2",
+    prompt:"8-slide board of directors update. Include exec-summary, metrics-grid, data-insight for key highlight, roadmap Q status, risks, and next quarter targets." },
+  { name:"Product Launch",  count:12, color:"#059669",
+    prompt:"12-slide product launch. Problem, product vision, three-pillars of features, market opportunity, GTM strategy, timeline, pricing, team, beta case-study, competitive-matrix, and call-to-action." },
+  { name:"Sales Proposal",  count:8,  color:"#D97706",
+    prompt:"8-slide enterprise sales proposal. Exec-summary, problem-solution, three-pillars of value, case-study, ROI data-insight, process-flow for implementation, and call-to-action." },
+  { name:"Training Deck",   count:15, color:"#DC2626",
+    prompt:"15-slide employee training deck. Agenda, 3 section-breaks, process-flow for each module, three-pillars of key principles, quiz slides as comparison, and summary call-to-action." },
+  { name:"Conference Talk", count:12, color:"#6366F1",
+    prompt:"12-slide conference presentation. Bold hero, agenda, section-break, problem-solution, data-insight with research finding, three-pillars of approach, timeline, case-study, quote, and memorable closing." },
+];
+
+const TYPE_COLORS = {
+  "hero":"#7C3AED","data-insight":"#0891B2","comparison":"#059669",
+  "thank-you":"#DC2626","timeline":"#D97706","metrics-grid":"#1D4ED8",
+  "three-pillars":"#9D174D","agenda":"#065F46","section-break":"#0284C7",
+  "quote":"#7C3AED","case-study":"#B45309","roadmap":"#1D4ED8",
+  "competitive-matrix":"#7C2D12","call-to-action":"#BE185D",
+  "exec-summary":"#0F766E","team":"#6D28D9","process-flow":"#0369A1",
+  "problem-solution":"#B91C1C","full-visual":"#374151","appendix":"#374151",
+};
+
+// ── Init ───────────────────────────────────────────────────────────────────
+window.onload = () => {
+  buildExamples();
+  buildTools();
+  buildTemplates();
+  updateTabLine();
+};
+
+function buildExamples() {
+  const g = document.getElementById("ex-grid");
+  g.innerHTML = EXAMPLES.map((e, i) => `
+    <div class="ex-card" onclick="useExample(${i})">
+      <div class="ex-icon">${e.icon}</div>
+      <div class="ex-title">${e.title}</div>
+      <div class="ex-preview">${e.preview}</div>
+    </div>`).join("");
+}
+
+function useExample(i) {
+  document.getElementById("prompt-input").value = EXAMPLES[i].prompt;
+  onPromptInput(document.getElementById("prompt-input"));
+  toggleEx(true); // close
+}
+
+function toggleEx(forceClose) {
+  S.exOpen = forceClose ? false : !S.exOpen;
+  const g = document.getElementById("ex-grid");
+  const t = document.getElementById("ex-toggle");
+  g.style.display = S.exOpen ? "grid" : "none";
+  t.textContent   = S.exOpen ? "Examples ▴" : "Examples ▾";
+}
+
+function buildTools() {
+  const TOOLS = [
+    { id:"remix",    icon:"🔄", name:"Remix",    desc:"Rewrite for different audience",
+      html:`<select id="t-remix-to"><option value="executive">Executive</option><option value="investor">Investor</option><option value="technical">Technical</option><option value="client">Client</option></select>
+            <button class="btn btn-outline btn-sm" style="margin-top:8px" onclick="runTool('remix')">Apply Remix</button>` },
+    { id:"compress", icon:"📦", name:"Compress", desc:"Cut deck to target length",
+      html:`<input type="number" id="t-compress-n" min="3" max="15" value="5" placeholder="Target slide count">
+            <button class="btn btn-outline btn-sm" style="margin-top:8px" onclick="runTool('compress')">Compress</button>` },
+    { id:"translate",icon:"🌍", name:"Translate",desc:"Any language instantly",
+      html:`<select id="t-translate-lang"><option>Spanish</option><option>French</option><option>German</option><option>Japanese</option><option>Chinese</option><option>Portuguese</option><option>Arabic</option></select>
+            <button class="btn btn-outline btn-sm" style="margin-top:8px" onclick="runTool('translate')">Translate</button>` },
+    { id:"script",   icon:"📜", name:"Script",   desc:"Full presenter script .docx",
+      html:`<input type="number" id="t-script-dur" min="5" max="60" value="15" placeholder="Duration (minutes)">
+            <select id="t-script-style" style="margin-top:6px"><option>professional</option><option>conversational</option><option>sales</option><option>TED</option></select>
+            <input type="text" id="t-script-name" placeholder="Speaker name" style="margin-top:6px">
+            <button class="btn btn-outline btn-sm" style="margin-top:8px" onclick="runTool('script')">Generate Script</button>` },
+    { id:"refine",   icon:"💬", name:"Refine",   desc:"Chat-based editing",
+      html:`<textarea id="t-refine-instr" style="min-height:60px" placeholder="e.g. Make slide 3 more data-driven. Add a competitive matrix after slide 4."></textarea>
+            <button class="btn btn-outline btn-sm" style="margin-top:8px" onclick="runTool('refine')">Apply Instruction</button>` },
+    { id:"onepager", icon:"📋", name:"One-Pager", desc:"Compress to 1 summary slide",
+      html:`<input type="text" id="t-onepager-purpose" placeholder="Purpose (e.g. executive briefing)">
+            <button class="btn btn-outline btn-sm" style="margin-top:8px" onclick="runTool('onepager')">Generate One-Pager</button>` },
+    { id:"brand",    icon:"🎨", name:"Brand",    desc:"Apply your brand colors & font",
+      html:`<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
+              <label style="font-size:12px;color:var(--ts)">Primary</label>
+              <input type="color" id="t-brand-primary" value="#0D1B2A" style="width:40px;height:28px;padding:2px;border-radius:4px">
+              <label style="font-size:12px;color:var(--ts)">Accent</label>
+              <input type="color" id="t-brand-accent" value="#00A8E8" style="width:40px;height:28px;padding:2px;border-radius:4px">
+            </div>
+            <input type="text" id="t-brand-company" placeholder="Company name" style="margin-bottom:6px">
+            <input type="text" id="t-brand-font" placeholder="Font name (e.g. Arial)" style="margin-bottom:8px">
+            <button class="btn btn-outline btn-sm" onclick="runTool('brand')">Apply Brand</button>` },
+    { id:"compare",  icon:"⚔️", name:"Compare",  desc:"Get competitive matrix slide",
+      html:`<p style="font-size:12px;color:var(--ts);margin-bottom:8px">Adds a competitive-matrix slide to your existing deck by asking Claude to analyze your content.</p>
+            <button class="btn btn-outline btn-sm" onclick="runTool('compare')">Add Matrix Slide</button>` },
+  ];
+  const g = document.getElementById("tools-grid");
+  g.innerHTML = TOOLS.map(t => `
+    <div>
+      <div class="tool-card" id="tc-${t.id}" onclick="toggleTool('${t.id}')">
+        <div class="tool-icon">${t.icon}</div>
+        <div class="tool-name">${t.name}</div>
+        <div class="tool-desc">${t.desc}</div>
+      </div>
+      <div class="tool-expand" id="te-${t.id}">${t.html}</div>
+    </div>`).join("");
+}
+
+function buildTemplates() {
+  const g = document.getElementById("tpl-grid");
+  g.innerHTML = TEMPLATES.map((t, i) => `
+    <div class="tpl-card" onclick="useTemplate(${i})">
+      <div class="tpl-thumb" style="background:${t.color}"></div>
+      <div class="tpl-info">
+        <div class="tpl-name">${t.name}</div>
+        <div class="tpl-count">${t.count} slides</div>
+      </div>
+    </div>`).join("");
+}
+
+function useTemplate(i) {
+  const t = TEMPLATES[i];
+  document.getElementById("prompt-input").value = t.prompt;
+  onPromptInput(document.getElementById("prompt-input"));
+  document.querySelectorAll("#count-pills .pill").forEach(p => {
+    p.classList.toggle("on", p.dataset.n === String(t.count));
+  });
+  S.lastCount = t.count;
+  switchTab("prompt");
+}
+
+// ── Tabs ───────────────────────────────────────────────────────────────────
+let activeTab = "prompt";
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll(".tab-btn").forEach((b, i) => {
+    const ids = ["prompt","upload","tools","quick"];
+    b.classList.toggle("active", ids[i] === tab);
+  });
+  document.querySelectorAll(".pane").forEach(p => p.classList.remove("active"));
+  document.getElementById("pane-" + tab).classList.add("active");
+  updateTabLine();
+}
+function updateTabLine() {
+  const tabs = ["prompt","upload","tools","quick"];
+  const idx  = tabs.indexOf(activeTab);
+  const btns = document.querySelectorAll(".tab-btn");
+  const line = document.getElementById("tab-line");
+  if (btns[idx]) {
+    const r  = btns[idx].getBoundingClientRect();
+    const nr = btns[idx].closest(".tab-nav").getBoundingClientRect();
+    line.style.left  = (r.left - nr.left) + "px";
+    line.style.width = r.width + "px";
+  }
+}
+
+// ── Pill helpers ────────────────────────────────────────────────────────────
+function toggleAud(btn) {
+  if (btn.dataset.v === "all") {
+    document.querySelectorAll("#audience-pills .pill").forEach(p => p.classList.remove("on"));
+    btn.classList.add("on");
+  } else {
+    document.querySelector("#audience-pills [data-v=all]").classList.remove("on");
+    btn.classList.toggle("on");
+  }
+  S.lastAud = [...document.querySelectorAll("#audience-pills .pill.on")]
+    .map(p => p.dataset.v).filter(v => v !== "all").join(", ");
+}
+function selCount(btn) {
+  document.querySelectorAll("#count-pills .pill").forEach(p => p.classList.remove("on"));
+  btn.classList.add("on");
+  S.lastCount = parseInt(btn.dataset.n);
+}
+function selTone(btn) {
+  document.querySelectorAll("#tone-pills .pill").forEach(p => p.classList.remove("on"));
+  btn.classList.add("on");
+  S.lastTone = btn.dataset.v;
+}
+
+// ── Input helpers ───────────────────────────────────────────────────────────
+function onPromptInput(el) {
+  el.style.height = "auto";
+  el.style.height = el.scrollHeight + "px";
+  document.getElementById("char-count").textContent = el.value.length + " / 500";
+}
+
+// ── Dropzone ────────────────────────────────────────────────────────────────
+const dz = document.getElementById("dropzone");
+dz.addEventListener("dragover",  e => { e.preventDefault(); dz.classList.add("drag-over"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("drag-over"));
+dz.addEventListener("drop", e => {
+  e.preventDefault(); dz.classList.remove("drag-over");
+  const f = e.dataTransfer.files[0]; if (f) attachFile(f);
+});
+function onFile(ev) { const f = ev.target.files[0]; if (f) attachFile(f); }
+function attachFile(f) {
+  const ok = /\.(docx|pdf|txt)$/i.test(f.name);
+  if (!ok) { setStatus("up-status", "Only .docx .pdf .txt supported.", "err"); return; }
+  S.file = f;
+  document.getElementById("dz-filename").textContent = "📎 " + f.name + " (" + (f.size/1024).toFixed(1) + " KB)";
+  dz.classList.add("has-file");
+  setStatus("up-status", "");
+}
+
+// ── Loading overlay ─────────────────────────────────────────────────────────
+const STEPS = [
+  "Understanding your request", "Planning narrative structure",
+  "Writing slide content", "Applying design system",
+  "Rendering PPTX", "Finalizing...",
+];
+let _stepTimer = null, _curStep = 0, _aborted = false, _startTime = 0;
+
+function showLoading() {
+  _aborted = false; _curStep = 0; _startTime = Date.now();
+  const c = document.getElementById("steps");
+  c.innerHTML = STEPS.map((s, i) =>
+    `<div class="step" id="lstep-${i}"><div class="step-dot"></div><span>${s}</span></div>`
+  ).join("");
+  document.getElementById("loading").classList.add("active");
+  _advStep();
+  _stepTimer = setInterval(_advStep, 1600);
+}
+function _advStep() {
+  if (_curStep >= STEPS.length) { clearInterval(_stepTimer); return; }
+  document.querySelectorAll(".step").forEach((el, i) => {
+    if (i < _curStep)  { el.classList.add("done");   el.querySelector(".step-dot").textContent = "✓"; }
+    if (i === _curStep) el.classList.add("active");
+  });
+  _curStep++;
+}
+function hideLoading() {
+  clearInterval(_stepTimer);
+  document.querySelectorAll(".step").forEach(el => { el.classList.add("done"); el.querySelector(".step-dot").textContent = "✓"; });
+  setTimeout(() => document.getElementById("loading").classList.remove("active"), 400);
+}
+function cancelLoad() { _aborted = true; hideLoading(); }
+
+// ── Generate from prompt ────────────────────────────────────────────────────
+async function doGenerate() {
+  const prompt = document.getElementById("prompt-input").value.trim();
+  if (!prompt) { setStatus("prompt-status", "Enter a prompt.", "err"); return; }
+  S.lastPrompt = prompt;
+  setBtn("gen-btn", "gen-spin", "gen-lbl", true, "Generating...");
+  setStatus("prompt-status", "");
+  showLoading();
+  try {
+    const r = await fetch(`${API}/generate`, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ prompt, audience: S.lastAud,
+        slide_count: S.lastCount, tone: S.lastTone }),
+    });
+    if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    const dur    = ((Date.now() - _startTime) / 1000).toFixed(1);
+    const tokens = r.headers.get("X-Tokens") || "—";
+    S.pptxBlob = await r.blob();
+    const slides = await (await fetch(`${API}/last-slides`)).json();
+    S.slides = slides;
+    _dlBlob(S.pptxBlob, "deck.pptx");
+    hideLoading();
+    showResults(slides, dur, tokens);
+    setStatus("prompt-status", "✓ Deck downloaded!", "ok");
+  } catch(e) {
+    hideLoading();
+    setStatus("prompt-status", "Error: " + e.message, "err");
+  } finally {
+    setBtn("gen-btn","gen-spin","gen-lbl", false, "⚡ Generate Presentation");
+  }
+}
+
+function doRegenerate() {
+  document.getElementById("prompt-input").value = S.lastPrompt;
+  switchTab("prompt");
+  doGenerate();
+}
+
+// ── Upload ──────────────────────────────────────────────────────────────────
+async function doUpload() {
+  if (!S.file) { setStatus("up-status","Select a file first.","err"); return; }
+  setBtn("up-btn","up-spin","up-lbl", true, "Analyzing...");
+  setStatus("up-status","");
+  showLoading();
+  try {
+    const fd = new FormData();
+    fd.append("file",         S.file);
+    fd.append("audience",     document.getElementById("up-audience").value);
+    fd.append("purpose_hint", document.getElementById("up-purpose").value);
+    const r = await fetch(`${API}/generate-from-doc`, { method:"POST", body:fd });
+    if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    const dur    = ((Date.now() - _startTime)/1000).toFixed(1);
+    const tokens = r.headers.get("X-Tokens") || "—";
+    const docType   = r.headers.get("X-Doc-Type")    || "—";
+    const purpose   = r.headers.get("X-Purpose")     || "—";
+    const audience2 = r.headers.get("X-Audience")    || "—";
+    const cnt       = r.headers.get("X-Slide-Count") || "—";
+    S.pptxBlob = await r.blob();
+    const slides = await (await fetch(`${API}/last-slides`)).json();
+    S.slides = slides;
+    _dlBlob(S.pptxBlob, "deck.pptx");
+    hideLoading();
+    document.getElementById("analysis-summary").innerHTML =
+      `Detected: <strong>${docType}</strong> → <strong>${purpose}</strong> (${cnt} slides)`;
+    document.getElementById("analysis-badges").innerHTML =
+      `<span class="abadge ab-blue">${docType}</span>
+       <span class="abadge ab-green">${purpose}</span>
+       <span class="abadge ab-purple">${audience2}</span>`;
+    document.getElementById("analysis-panel").classList.add("visible");
+    showResults(slides, dur, tokens);
+    setStatus("up-status","✓ Deck downloaded!","ok");
+  } catch(e) {
+    hideLoading();
+    setStatus("up-status","Error: " + e.message,"err");
+  } finally {
+    setBtn("up-btn","up-spin","up-lbl", false, "🔍 Analyze & Generate");
+  }
+}
+
+// ── Results ─────────────────────────────────────────────────────────────────
+function showResults(slides, dur, tokens) {
+  const cost = tokens !== "—" ? "$" + (parseInt(tokens) * 0.000000625).toFixed(4) : "—";
+  document.getElementById("stats-bar").textContent =
+    `✓ Generated ${slides.length} slides in ${dur}s · Claude · ~${tokens} tokens · ~${cost}`;
+  const prev = document.getElementById("slide-preview");
+  prev.innerHTML = slides.map((s, i) => {
+    const t   = s.type || "hero";
+    const col = TYPE_COLORS[t] || "#374151";
+    const tit = (s.headline || s.title || s.quote || t).substring(0, 50);
+    return `<div class="prev-card">
+      <span class="type-badge" style="background:${col}22;color:${col};border:1px solid ${col}44">${t}</span>
+      <div class="prev-title">${tit}</div>
+    </div>`;
+  }).join("");
+  document.getElementById("results").classList.add("visible");
+  document.getElementById("results").scrollIntoView({ behavior:"smooth", block:"start" });
+  // Reset judge
+  document.getElementById("judge-result").style.display = "none";
+  document.getElementById("judge-status").textContent   = "Click below to evaluate with AI.";
+  S.fixes = [];
+}
+
+function dl(type) {
+  if (type === "pptx" && S.pptxBlob) { _dlBlob(S.pptxBlob, "deck.pptx"); return; }
+  if (type === "script") { doScript(); return; }
+}
+function _dlBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a   = document.createElement("a");
+  a.href = url; a.download = name; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── Tools ────────────────────────────────────────────────────────────────────
+function toggleTool(id) {
+  const allExp  = document.querySelectorAll(".tool-expand");
+  const allCard = document.querySelectorAll(".tool-card");
+  const exp     = document.getElementById("te-" + id);
+  const card    = document.getElementById("tc-" + id);
+  const isOpen  = exp.classList.contains("open");
+  // Close all — CSS max-height transition handles the animation
+  allExp.forEach(e  => e.classList.remove("open"));
+  allCard.forEach(c => c.classList.remove("open"));
+  if (!isOpen) { exp.classList.add("open"); card.classList.add("open"); }
+}
+
+async function runTool(id) {
+  if (!S.slides) { setStatus("tools-status","Generate a deck first.","err"); return; }
+  setStatus("tools-status","Working...");
+  try {
+    let r, blob;
+    if (id === "remix") {
+      const to = document.getElementById("t-remix-to").value;
+      r = await fetch(`${API}/remix`, { method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ slides: S.slides, from_audience: S.lastAud, to_audience: to }) });
+      if (!r.ok) throw new Error((await r.json()).detail);
+      blob = await r.blob();
+      _dlBlob(blob, `deck_${to}.pptx`);
+      S.pptxBlob = blob;
+      S.slides   = await (await fetch(`${API}/last-slides`)).json();
+      setStatus("tools-status","✓ Remixed deck downloaded!", "ok");
+    } else if (id === "compress") {
+      const n = parseInt(document.getElementById("t-compress-n").value) || 5;
+      r = await fetch(`${API}/compress`, { method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ slides: S.slides, target_count: n }) });
+      if (!r.ok) throw new Error((await r.json()).detail);
+      blob = await r.blob();
+      _dlBlob(blob, "deck_compressed.pptx");
+      setStatus("tools-status","✓ Compressed deck downloaded!","ok");
+    } else if (id === "translate") {
+      const lang = document.getElementById("t-translate-lang").value;
+      r = await fetch(`${API}/translate`, { method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ slides: S.slides, target_language: lang }) });
+      if (!r.ok) throw new Error((await r.json()).detail);
+      blob = await r.blob();
+      _dlBlob(blob, `deck_${lang.toLowerCase()}.pptx`);
+      setStatus("tools-status","✓ Translated deck downloaded!","ok");
+    } else if (id === "script") {
+      await doScript();
+    } else if (id === "refine") {
+      const instr = document.getElementById("t-refine-instr").value.trim();
+      if (!instr) { setStatus("tools-status","Enter an instruction.","err"); return; }
+      r = await fetch(`${API}/chat-refine`, { method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ slides: S.slides, instruction: instr }) });
+      if (!r.ok) throw new Error((await r.json()).detail);
+      const data = await r.json();
+      S.slides = data.slides;
+      // Re-render
+      r = await fetch(`${API}/patch`, { method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ slides: S.slides, fixes: [] }) });
+      if (r.ok) { blob = await r.blob(); _dlBlob(blob, "deck_refined.pptx"); }
+      setStatus("tools-status","✓ Refined! Changes: " + (data.changelog || []).join("; "),"ok");
+    } else if (id === "onepager") {
+      await doOnePager();
+    } else if (id === "brand") {
+      const primary  = document.getElementById("t-brand-primary").value;
+      const accent   = document.getElementById("t-brand-accent").value;
+      const company  = document.getElementById("t-brand-company").value;
+      const fontName = document.getElementById("t-brand-font").value || "Calibri";
+      r = await fetch(`${API}/brand-apply`, { method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ slides: S.slides,
+          brand_kit: { primary_hex: primary, accent_hex: accent,
+                       company_name: company || "DeckMind", font_name: fontName } }) });
+      if (!r.ok) throw new Error((await r.json()).detail);
+      blob = await r.blob();
+      _dlBlob(blob, "deck_branded.pptx");
+      setStatus("tools-status","✓ Branded deck downloaded!","ok");
+    } else if (id === "compare") {
+      const instr = "Add a competitive-matrix slide after slide 3 showing our product vs top 3 competitors.";
+      r = await fetch(`${API}/chat-refine`, { method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ slides: S.slides, instruction: instr }) });
+      if (!r.ok) throw new Error((await r.json()).detail);
+      const data = await r.json();
+      S.slides = data.slides;
+      r = await fetch(`${API}/patch`, { method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ slides: S.slides, fixes: [] }) });
+      if (r.ok) { blob = await r.blob(); _dlBlob(blob, "deck_with_matrix.pptx"); }
+      setStatus("tools-status","✓ Competitive matrix added!","ok");
+    }
+  } catch(e) {
+    setStatus("tools-status","Error: " + e.message,"err");
+  }
+}
+
+async function doScript() {
+  if (!S.slides) { setStatus("tools-status","Generate a deck first.","err"); return; }
+  try {
+    const dur   = parseInt(document.getElementById("t-script-dur")?.value) || 15;
+    const style = document.getElementById("t-script-style")?.value || "professional";
+    const name  = document.getElementById("t-script-name")?.value || "";
+    const r = await fetch(`${API}/generate-script`, { method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ slides: S.slides, duration_minutes: dur, style, speaker_name: name }) });
+    if (!r.ok) throw new Error((await r.json()).detail);
+    const blob = await r.blob();
+    _dlBlob(blob, "script.docx");
+    setStatus("tools-status","✓ Script downloaded!","ok");
+  } catch(e) { setStatus("tools-status","Script error: " + e.message,"err"); }
+}
+
+async function doOnePager() {
+  if (!S.slides) return;
+  try {
+    const purpose = document.getElementById("t-onepager-purpose")?.value || "";
+    const r = await fetch(`${API}/one-pager`, { method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ slides: S.slides, purpose }) });
+    if (!r.ok) throw new Error((await r.json()).detail);
+    const blob = await r.blob();
+    _dlBlob(blob, "deck_onepager.pptx");
+    setStatus("tools-status","✓ One-pager downloaded!","ok");
+  } catch(e) { setStatus("tools-status","Error: " + e.message,"err"); }
+}
+
+// ── Remix ────────────────────────────────────────────────────────────────────
+async function doRemix(to) {
+  if (!S.slides) return;
+  switchTab("tools");
+  document.getElementById("t-remix-to").value = to;
+  toggleTool("remix");
+  await runTool("remix");
+}
+
+// ── Judge ────────────────────────────────────────────────────────────────────
+function toggleJudge() {
+  S.judgeOpen = !S.judgeOpen;
+  document.getElementById("judge-body").classList.toggle("visible", S.judgeOpen);
+  document.getElementById("judge-toggle").textContent =
+    S.judgeOpen ? "🏆 Judge this deck ▴" : "🏆 Judge this deck ▾";
+}
+
+const CIRC = 2 * Math.PI * 38; // ≈ 238.8
+
+async function doJudge() {
+  if (!S.slides) { setStatus("judge-status","No deck to judge.","err"); return; }
+  document.getElementById("judge-status").textContent = "Evaluating with Claude AI...";
+  document.getElementById("judge-run-btn").disabled = true;
+  try {
+    const r = await fetch(`${API}/judge`, { method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ slides: S.slides, purpose:"", audience:"" }) });
+    if (!r.ok) throw new Error((await r.json()).detail);
+    const d = await r.json();
+    renderJudge(d);
+    document.getElementById("judge-status").textContent = "";
+    document.getElementById("judge-result").style.display = "block";
+  } catch(e) {
+    document.getElementById("judge-status").textContent = "Error: " + e.message;
+    document.getElementById("judge-status").className   = "status err";
+  } finally {
+    document.getElementById("judge-run-btn").disabled = false;
+  }
+}
+
+function renderJudge(d) {
+  // Score ring
+  const score = d.overall_score || 0;
+  const arc   = document.getElementById("score-arc");
+  const num   = document.getElementById("score-num");
+  const col   = score >= 80 ? "#10B981" : score >= 60 ? "#F59E0B" : "#EF4444";
+  setTimeout(() => {
+    arc.style.stroke = col;
+    arc.style.strokeDashoffset = CIRC * (1 - score / 100);
+    num.textContent = score;
+    num.style.fill  = col;
+  }, 100);
+
+  // Verdict
+  const VC = { INVESTOR_READY:["#064e3b","#34d399"],STRONG:["#1e3a5f","#60a5fa"],
+               NEEDS_WORK:["#451a03","#fb923c"],REWORK:["#450a0a","#f87171"] };
+  const vb = document.getElementById("verdict-badge");
+  const [vbg, vfg] = VC[d.verdict] || ["var(--elevated)","var(--ts)"];
+  vb.textContent    = (d.verdict || "—").replace(/_/g," ");
+  vb.style.background = vbg; vb.style.color = vfg;
+
+  // Dimensions
+  const DIMS = { narrative_flow:"Narrative Flow", clarity:"Clarity",
+    data_storytelling:"Data Storytelling", audience_fit:"Audience Fit",
+    cta_strength:"CTA Strength", visual_balance:"Visual Balance",
+    headline_quality:"Headline Quality", pacing:"Pacing" };
+  const dc = document.getElementById("dims");
+  dc.innerHTML = Object.entries(DIMS).map(([k, lbl]) => {
+    const v = (d.dimensions || {})[k] || 0;
+    return `<div class="dim-row">
+      <span class="dim-lbl">${lbl}</span>
+      <div class="dim-bar"><div class="dim-fill" style="width:${v*10}%"></div></div>
+      <span class="dim-score">${v}/10</span></div>`;
+  }).join("");
+
+  // Lists
+  const sl = document.getElementById("strengths");
+  sl.innerHTML = (d.strengths || []).map(s =>
+    `<li class="strength-li"><span class="ico">✓</span>
+    <div><div class="body">${s.point}</div>
+    <div class="sub">${s.slide_ref || ""}</div></div></li>`).join("");
+
+  const il = document.getElementById("improvements");
+  il.innerHTML = (d.improvements || []).map(s =>
+    `<li class="improv-li"><span class="ico">⚠</span>
+    <div><div class="body">${s.point}</div>
+    <div class="sub">${s.action || ""}</div></div></li>`).join("");
+
+  const fl = document.getElementById("quick-fixes");
+  fl.innerHTML = (d.quick_fixes || []).map(f =>
+    `<li class="fix-li">
+      <span class="fix-slide">Slide ${f.slide}</span>
+      <span class="fix-from">${f.current}</span>
+      <span class="fix-to">→ ${f.better}</span></li>`).join("");
+
+  S.fixes = d.quick_fixes || [];
+  document.getElementById("apply-btn").style.display = S.fixes.length ? "inline-flex" : "none";
+}
+
+async function doApplyFixes() {
+  if (!S.slides || !S.fixes.length) return;
+  document.getElementById("apply-btn").disabled = true;
+  setStatus("apply-status","Applying fixes...");
+  try {
+    const r = await fetch(`${API}/patch`, { method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ slides: S.slides, fixes: S.fixes }) });
+    if (!r.ok) throw new Error((await r.json()).detail);
+    const blob = await r.blob();
+    _dlBlob(blob, "deck_patched.pptx");
+    setStatus("apply-status","✓ Patched deck downloaded!","ok");
+  } catch(e) { setStatus("apply-status","Error: " + e.message,"err"); }
+  finally { document.getElementById("apply-btn").disabled = false; }
+}
+
+// ── Util ─────────────────────────────────────────────────────────────────────
+function setBtn(btnId, spinId, lblId, on, txt) {
+  document.getElementById(btnId).disabled = on;
+  document.getElementById(spinId).style.display = on ? "block" : "none";
+  document.getElementById(lblId).textContent    = txt;
+  document.getElementById(btnId).classList.toggle("loading", on);
+}
+function setStatus(id, msg, type) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = msg;
+  el.className   = "status" + (type ? " " + type : "");
+}
+</script>
+</body>
+</html>
